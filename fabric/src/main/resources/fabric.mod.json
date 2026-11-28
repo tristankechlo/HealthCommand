@@ -12,7 +12,7 @@
         "issues": "https://github.com/tristankechlo/HealthCommand/issues"
     },
     "license": "CC BY-NC-ND 4.0",
-    "icon": "logo.png",
+    "icon": "pack.png",
     "environment": "*",
     "entrypoints": {
         "main": [
