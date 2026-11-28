@@ -28,10 +28,11 @@ jobs:
 
       - name: Changelog
         shell: bash
+        env:
+          RELEASE_BODY: ${{ github.event.release.body }}
         run: |
-          echo "# Changelog ${{ steps.properties.outputs.minecraft_version }} - ${{ steps.properties.outputs.mod_version }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "${{ github.event.release.body }}" >> $GITHUB_STEP_SUMMARY
+          printf '# Changelog %s - %s\n\n' "${{ steps.properties.outputs.minecraft_version }}" "${{ steps.properties.outputs.mod_version }}" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$RELEASE_BODY" >> "$GITHUB_STEP_SUMMARY"
 
   build-and-release:
     needs: prepare
@@ -64,8 +65,14 @@ jobs:
         with:
           upload_url: ${{ github.event.release.upload_url }}
           asset_path: |
-            ./forge/build/libs/*-forge-!(*-dev|*-sources|*-javadoc).jar
-            ./fabric/build/libs/*-fabric-!(*-dev|*-sources|*-javadoc).jar
+            ./forge/build/libs/*-forge-*.jar
+            !./forge/build/libs/*-forge-*-dev.jar
+            !./forge/build/libs/*-forge-*-sources.jar
+            !./forge/build/libs/*-forge-*-javadoc.jar
+            ./fabric/build/libs/*-fabric-*.jar
+            !./fabric/build/libs/*-fabric-*-dev.jar
+            !./fabric/build/libs/*-fabric-*-sources.jar
+            !./fabric/build/libs/*-fabric-*-javadoc.jar
           overwrite: true
 
       - name: publish mod files
