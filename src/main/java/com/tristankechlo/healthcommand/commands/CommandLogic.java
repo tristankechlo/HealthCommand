@@ -12,7 +12,7 @@ public class CommandLogic {
 
     private static final Supplier<String> SUPPLIER = () -> "healthcommand:" + HealthCommand.class.getSimpleName();
 
-    protected static boolean addHealthSingle(LivingEntity livingEntity, float amount, boolean increaseMaxHealth) {
+    protected static boolean addHealthSingle(LivingEntity livingEntity, float amount, boolean expandMaxHealth) {
         final ModifiableAttributeInstance attribute = livingEntity.getAttribute(Attributes.MAX_HEALTH);
         if (attribute == null) {
             // should never happen, as every living entity SHOULD have the max health attribute
@@ -38,7 +38,7 @@ public class CommandLogic {
         }
 
         // requested health is greater than the maximum health of the entity
-        if (increaseMaxHealth) {
+        if (expandMaxHealth) {
             attribute.removeModifier(HealthCommand.UUID);
             final double amountToAdd = newHealth - attribute.getBaseValue();
             attribute.addPermanentModifier(new AttributeModifier(HealthCommand.UUID, SUPPLIER, amountToAdd, AttributeModifier.Operation.ADDITION));
@@ -65,16 +65,14 @@ public class CommandLogic {
             return false;
         }
 
-        if (newHealth <= 0) {
-            livingEntity.setHealth(0);
-            return true;
-        }
         if (updateMaxHealth) {
             attribute.removeModifier(HealthCommand.UUID);
             final double amountToAdd = newHealth - attribute.getBaseValue();
             attribute.addPermanentModifier(new AttributeModifier(HealthCommand.UUID, SUPPLIER, amountToAdd, AttributeModifier.Operation.ADDITION));
+            livingEntity.setHealth(newHealth);
+        } else {
+            livingEntity.setHealth(Math.min(newHealth, livingEntity.getMaxHealth()));
         }
-        livingEntity.setHealth(newHealth);
         return true;
     }
 

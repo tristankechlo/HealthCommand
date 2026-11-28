@@ -8,14 +8,11 @@ adds a simple `/health` command to Minecraft
 
 ### Syntax
 
-- `/health add <targets> <amount> [<updateMaxHealth>]`
-- `/health set <targets> <health> [<updateMaxHealth>]`
+- `/health add <targets> <amount> [expandMaxHealth]`
+- `/health set <targets> <newHealth> [updateMaxHealth]`
 - `/health get <targets>`
 - `/health reset <targets>`
 
-### Info
-
-- the health of the entity will be set to the given amount
-- if set to true in the config, the maximum health of the entity will be increased, this way the entity can heal to the new amount, even after losing some health
+For detailed command usage and behavior, see the [Wiki](https://github.com/tristankechlo/HealthCommand/wiki/Command-Usage/).
 
 [Download the mod here](https://www.curseforge.com/minecraft/mc-mods/health-command)

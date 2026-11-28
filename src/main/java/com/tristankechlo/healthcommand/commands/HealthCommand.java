@@ -32,15 +32,15 @@ public class HealthCommand {
                         .then(Commands.argument("targets", EntityArgument.entities())
                                 .then(Commands.argument("amount", FloatArgumentType.floatArg())
                                         .executes(HealthCommand::addHealth)
-                                        .then(Commands.argument("updateMaxHealth", BoolArgumentType.bool())
-                                                .executes((c) -> addHealth(c, BoolArgumentType.getBool(c, "updateMaxHealth")))
+                                        .then(Commands.argument("expandMaxHealth", BoolArgumentType.bool())
+                                                .executes((c) -> addHealth(c, BoolArgumentType.getBool(c, "expandMaxHealth")))
                                         )
                                 )
                         )
                 )
                 .then(Commands.literal("set")
                         .then(Commands.argument("targets", EntityArgument.entities())
-                                .then(Commands.argument("health", FloatArgumentType.floatArg(0))
+                                .then(Commands.argument("newHealth", FloatArgumentType.floatArg(0))
                                         .executes(HealthCommand::setHealth)
                                         .then(Commands.argument("updateMaxHealth", BoolArgumentType.bool())
                                                 .executes((c) -> setHealth(c, BoolArgumentType.getBool(c, "updateMaxHealth")))
@@ -100,7 +100,7 @@ public class HealthCommand {
     private static int setHealth(CommandContext<CommandSource> context, boolean updateMaxHealth) throws CommandSyntaxException {
         final CommandSource source = context.getSource();
         final Collection<? extends Entity> targets = EntityArgument.getEntities(context, "targets");
-        final float newHealth = FloatArgumentType.getFloat(context, "health");
+        final float newHealth = FloatArgumentType.getFloat(context, "newHealth");
 
         int i = 0;
         LivingEntity lastModified = null;
@@ -181,11 +181,11 @@ public class HealthCommand {
     // #################################################
 
     private static int addHealth(CommandContext<CommandSource> context) throws CommandSyntaxException {
-        return addHealth(context, true);
+        return addHealth(context, false);
     }
 
     private static int setHealth(CommandContext<CommandSource> context) throws CommandSyntaxException {
-        return setHealth(context, true);
+        return setHealth(context, false);
     }
 
 }
