@@ -94,7 +94,7 @@ jobs:
           color: 16101646
           mod-name: "Health Command"
           mention: "<@&890143510316068905>"
-          loaders: Forge
+          loaders: Fabric
           curseforge: "https://www.curseforge.com/minecraft/mc-mods/health-command"
           modrinth: "https://modrinth.com/mod/health-command"
           github: ${{ github.event.release.html_url }}
