@@ -6,6 +6,7 @@ import com.tristankechlo.healthcommand.config.ConfigManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.fmlserverevents.FMLServerAboutToStartEvent;
 
 @Mod(HealthCommandMain.MOD_ID)
@@ -25,7 +26,7 @@ public class ForgeHealthCommand {
     }
 
     private void commonSetup(final FMLServerAboutToStartEvent event) {
-        ConfigManager.loadAndVerifyConfig();
+        ConfigManager.loadAndVerifyConfig(FMLPaths.CONFIGDIR.get());
     }
 
 }

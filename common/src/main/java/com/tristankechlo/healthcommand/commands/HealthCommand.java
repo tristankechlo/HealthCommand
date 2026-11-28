@@ -1,8 +1,11 @@
 package com.tristankechlo.healthcommand.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.tristankechlo.healthcommand.HealthCommandMain;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.tristankechlo.healthcommand.config.ConfigManager;
 import com.tristankechlo.healthcommand.config.HealthCommandConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -12,62 +15,70 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.Collection;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 public class HealthCommand {
 
-    private static final UUID UUID = java.util.UUID.fromString("cd4b25c8-660c-499f-a06f-2a818257c121");
-    private static final String PREFIX = "commands.healthcommand.health";
-    private static final Supplier<String> SUPPLIER = () -> {
-        return HealthCommandMain.MOD_ID + ":" + HealthCommand.class.getSimpleName();
-    };
+    protected static final UUID UUID = java.util.UUID.fromString("cd4b25c8-660c-499f-a06f-2a818257c121");
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("health").requires((player) -> {
-                    int level = HealthCommandConfig.permissionLevel.get();
-                    return player.hasPermission(level);
-                }).then(Commands.literal("add").then(Commands.argument("targets", EntityArgument.entities())
-                        .then(Commands.argument("amount", IntegerArgumentType.integer()).executes((source) -> {
-                            return addHealth(source.getSource(), EntityArgument.getEntities(source, "targets"),
-                                    IntegerArgumentType.getInteger(source, "amount"));
-                        })))).then(Commands.literal("set").then(Commands.argument("targets", EntityArgument.entities())
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(0)).executes((source) -> {
-                            return setHealth(source.getSource(), EntityArgument.getEntities(source, "targets"),
-                                    IntegerArgumentType.getInteger(source, "amount"));
-                        }))))
+        dispatcher.register(Commands.literal("health")
+                .requires((player) -> player.hasPermission(HealthCommandConfig.get().permissionLevel()))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .then(Commands.argument("amount", FloatArgumentType.floatArg())
+                                        .executes(HealthCommand::addHealth)
+                                        .then(Commands.argument("expandMaxHealth", BoolArgumentType.bool())
+                                                .executes((c) -> addHealth(c, BoolArgumentType.getBool(c, "expandMaxHealth")))
+                                        )
+                                )
+                        )
+                )
+                .then(Commands.literal("set")
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .then(Commands.argument("newHealth", FloatArgumentType.floatArg(0))
+                                        .executes(HealthCommand::setHealth)
+                                        .then(Commands.argument("updateMaxHealth", BoolArgumentType.bool())
+                                                .executes((c) -> setHealth(c, BoolArgumentType.getBool(c, "updateMaxHealth")))
+                                        )
+                                )
+                        )
+                )
                 .then(Commands.literal("get")
-                        .then(Commands.argument("targets", EntityArgument.entities()).executes((source) -> {
-                            return getHealth(source.getSource(), EntityArgument.getEntities(source, "targets"));
-                        })))
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .executes(HealthCommand::getHealth)
+                        )
+                )
                 .then(Commands.literal("reset")
-                        .then(Commands.argument("targets", EntityArgument.entities()).executes((source) -> {
-                            return resetHealth(source.getSource(), EntityArgument.getEntities(source, "targets"));
-                        }))));
-        HealthCommandMain.LOGGER.debug(HealthCommandMain.MOD_ID + ": Health command registered");
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .executes(HealthCommand::resetHealth)
+                        )
+                )
+        );
+        ConfigManager.LOGGER.info("Command '/health' registered");
     }
 
-    private static int addHealth(CommandSourceStack source, Collection<? extends Entity> targets, int amount) {
+    private static int addHealth(CommandContext<CommandSourceStack> context, boolean updateMaxHealth) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final Collection<? extends Entity> targets = EntityArgument.getEntities(context, "targets");
+        final float amount = FloatArgumentType.getFloat(context, "amount");
+
         int i = 0;
         LivingEntity lastModified = null;
         for (Entity entity : targets) {
             if (!(entity instanceof LivingEntity)) {
                 continue;
             }
-            if (entity instanceof ServerPlayer) {
-                ServerPlayer player = (ServerPlayer) entity;
+            if (entity instanceof Player player) {
                 if (player.isCreative() || player.isSpectator()) {
                     continue;
                 }
             }
-            LivingEntity livingEntity = (LivingEntity) entity;
-            lastModified = livingEntity;
-            if (setHealthSingle(livingEntity, livingEntity.getHealth() + amount, HealthCommandConfig.goBeyondMaxHealthForAdding::get)) {
+            if (CommandLogic.addHealthSingle(lastModified = (LivingEntity) entity, amount, updateMaxHealth)) {
                 i++;
             }
         }
@@ -75,30 +86,34 @@ public class HealthCommand {
         // send response
         if (i == 0) {
             source.sendFailure(new TextComponent("There were no entities with a health attribute in your selection."));
-        } else if (i == 1 && lastModified != null) {
-            source.sendSuccess(new TextComponent("New health of " + lastModified.getName().getString() + " is " + lastModified.getHealth()), false);
+        } else if (i == 1) {
+            final String m = "New health of " + lastModified.getName().getString() + " is " + lastModified.getHealth();
+            source.sendSuccess(new TextComponent(m), false);
         } else {
-            source.sendSuccess(new TextComponent("Health of " + i + " entities is increased by " + amount), false);
+            final String m = "Health of " + i + " entities is increased by " + amount;
+            source.sendSuccess(new TextComponent(m), false);
         }
         return i;
     }
 
-    private static int setHealth(CommandSourceStack source, Collection<? extends Entity> targets, int amount) {
+    private static int setHealth(CommandContext<CommandSourceStack> context, boolean updateMaxHealth) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final Collection<? extends Entity> targets = EntityArgument.getEntities(context, "targets");
+        final float newHealth = FloatArgumentType.getFloat(context, "newHealth");
+
         int i = 0;
         LivingEntity lastModified = null;
         for (Entity entity : targets) {
             if (!(entity instanceof LivingEntity)) {
                 continue;
             }
-            if (entity instanceof ServerPlayer) {
-                ServerPlayer player = (ServerPlayer) entity;
+            if (entity instanceof ServerPlayer player) {
                 if (player.isCreative() || player.isSpectator()) {
                     continue;
                 }
             }
-            LivingEntity livingEntity = (LivingEntity) entity;
-            lastModified = livingEntity;
-            if (setHealthSingle(livingEntity, amount, HealthCommandConfig.goBeyondMaxHealthForSetting::get)) {
+            lastModified = (LivingEntity) entity;
+            if (CommandLogic.setHealthSingle(lastModified, newHealth, updateMaxHealth)) {
                 i++;
             }
         }
@@ -106,66 +121,67 @@ public class HealthCommand {
         // send response
         if (i == 0) {
             source.sendFailure(new TextComponent("There were no entities with a health attribute in your selection."));
-        } else if (i == 1 && lastModified != null) {
-            source.sendSuccess(new TextComponent("New health of " + lastModified.getName().getString() + " is " + lastModified.getHealth()), false);
+        } else if (i == 1) {
+            final String m = "New health of " + lastModified.getName().getString() + " is " + lastModified.getHealth();
+            source.sendSuccess(new TextComponent(m), false);
         } else {
-            source.sendSuccess(new TextComponent("New health of " + i + " entities is now " + amount), false);
+            final String m = "New health of " + i + " entities is now " + newHealth;
+            source.sendSuccess(new TextComponent(m), false);
         }
         return i;
     }
 
-    private static int getHealth(CommandSourceStack source, Collection<? extends Entity> targets) {
+    private static int getHealth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final Collection<? extends Entity> targets = EntityArgument.getEntities(context, "targets");
+
+        int lastSeenHealth = 0;
+
         for (Entity entity : targets) {
-            if (!(entity instanceof LivingEntity)) {
+            if (!(entity instanceof LivingEntity livingEntity)) {
                 continue;
             }
-            LivingEntity livingEntity = (LivingEntity) entity;
             float health = livingEntity.getHealth();
+            lastSeenHealth = Math.round(health);
             source.sendSuccess(new TextComponent(livingEntity.getName().getString() + " has " + health + " health left."), false);
         }
-        return 1;
+
+        if (targets.size() == 1) {
+            return lastSeenHealth;
+        }
+        return targets.size();
     }
 
-    private static int resetHealth(CommandSourceStack source, Collection<? extends Entity> targets) {
+    private static int resetHealth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final Collection<? extends Entity> targets = EntityArgument.getEntities(context, "targets");
+
+        int i = 0;
         for (Entity entity : targets) {
-            if (!(entity instanceof LivingEntity)) {
+            if (!(entity instanceof LivingEntity livingEntity)) {
                 continue;
             }
-            LivingEntity livingEntity = (LivingEntity) entity;
             AttributeInstance attribute = livingEntity.getAttribute(Attributes.MAX_HEALTH);
+            if (attribute == null) {
+                continue;
+            }
             attribute.removeModifier(UUID);
-            final float health = livingEntity.getHealth();
-            livingEntity.setHealth(health);
             source.sendSuccess(new TextComponent("Resetted the health of " + livingEntity.getName().getString()), false);
+            i++;
         }
-        return 1;
+        return i;
     }
 
-    private static boolean setHealthSingle(LivingEntity livingEntity, float newHealth, Supplier<Boolean> goBeyondMaxHealth) {
-        AttributeInstance attribute = livingEntity.getAttribute(Attributes.MAX_HEALTH);
-        if (newHealth <= livingEntity.getMaxHealth()) {
-            // no need for new maximum health here
-            livingEntity.setHealth(newHealth);
-            // decrease old modifier
-            attribute.removeModifier(UUID);
-            final double amount = newHealth - attribute.getBaseValue();
-            attribute.addPermanentModifier(new AttributeModifier(UUID, SUPPLIER, amount, Operation.ADDITION));
-        } else {
-            boolean increaseBeyond = goBeyondMaxHealth.get();
-            if (increaseBeyond) {
-                // remove old attribute
-                attribute.removeModifier(UUID);
-                // increase maximum health of the entity
-                final double amount = newHealth - attribute.getBaseValue();
-                attribute.addPermanentModifier(new AttributeModifier(UUID, SUPPLIER, amount, Operation.ADDITION));
-                // set new health
-                livingEntity.setHealth(newHealth);
-            } else {
-                // only increase health to the maximum health
-                livingEntity.setHealth(livingEntity.getMaxHealth());
-            }
-        }
-        return true;
+    // #################################################
+    // HELPER METHODS
+    // #################################################
+
+    private static int addHealth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        return addHealth(context, false);
+    }
+
+    private static int setHealth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        return setHealth(context, false);
     }
 
 }
