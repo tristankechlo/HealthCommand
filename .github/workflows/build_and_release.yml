@@ -65,7 +65,7 @@ jobs:
           upload_url: ${{ github.event.release.upload_url }}
           asset_path: |
             ./forge/build/libs/*-forge-!(*-dev|*-sources|*-javadoc).jar
-            ./fabric/build/libs/*-forge-!(*-dev|*-sources|*-javadoc).jar
+            ./fabric/build/libs/*-fabric-!(*-dev|*-sources|*-javadoc).jar
           overwrite: true
 
       - name: publish mod files
