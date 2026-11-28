@@ -76,7 +76,7 @@ jobs:
           modrinth-id: "TAfJ7PBS"
           changelog: ${{ github.event.release.body }}
           loaders: fabric
-          forge-glob: "./build/libs/*-fabric-!(*-dev|*-sources|*-javadoc).jar"
+          fabric-glob: "./build/libs/*-fabric-!(*-dev|*-sources|*-javadoc).jar"
           version-range: ${{ needs.prepare.outputs.version-range }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
